@@ -1209,6 +1209,16 @@ els.input.addEventListener("focus", () => {
   }
 });
 els.input.addEventListener("keydown", handleSearchKeydown);
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  const tag = target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+  event.preventDefault();
+  els.input.focus();
+  els.input.select();
+});
 els.input.addEventListener("blur", () => {
   window.setTimeout(hideSuggestions, 120);
 });
