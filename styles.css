@@ -350,6 +350,11 @@
     outline: none;
   }
 
+  .search-input::-webkit-search-cancel-button {
+    appearance: none;
+    display: none;
+  }
+
   .search-submit {
     flex-shrink: 0;
     min-block-size: 2.375rem;

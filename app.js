@@ -57,6 +57,7 @@ const state = {
 const els = {
   form: document.getElementById("search-form"),
   input: document.getElementById("city-input"),
+  clearSearchBtn: document.getElementById("clear-search-btn"),
   locateBtn: document.getElementById("locate-btn"),
   submitBtn: document.getElementById("search-submit"),
   suggestions: document.getElementById("search-suggestions"),
@@ -533,9 +534,14 @@ async function loadWeatherForCity(city, { announceUpdate = true } = {}) {
   }
 }
 
+function updateClearButton() {
+  els.clearSearchBtn.hidden = els.input.value.length === 0;
+}
+
 function selectCity(city) {
   hideSuggestions();
   els.input.value = city.name;
+  updateClearButton();
   loadWeatherForCity(city);
 }
 
@@ -591,6 +597,7 @@ async function handleSearchSubmit(event) {
 }
 
 function handleSearchInput() {
+  updateClearButton();
   window.clearTimeout(state.debounceTimer);
   const query = els.input.value.trim();
 
@@ -703,6 +710,12 @@ function handleUseMyLocation() {
 }
 
 els.form.addEventListener("submit", handleSearchSubmit);
+els.clearSearchBtn.addEventListener("click", () => {
+  els.input.value = "";
+  updateClearButton();
+  hideSuggestions();
+  els.input.focus();
+});
 els.locateBtn.addEventListener("click", handleUseMyLocation);
 els.input.addEventListener("input", handleSearchInput);
 els.input.addEventListener("keydown", handleSearchKeydown);
