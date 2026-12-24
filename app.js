@@ -11,8 +11,38 @@ const DEFAULT_CITY = {
   longitude: -0.12574,
 };
 
+const STORAGE_KEYS = {
+  savedCities: "weather_app_saved_cities",
+  unit: "weather_app_unit",
+  lastCity: "weather_app_last_city",
+};
+
+const MAX_SAVED_CITIES = 12;
+
+function readStorage(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or restricted-mode errors
+  }
+}
+
+const storedUnit = readStorage(STORAGE_KEYS.unit, "C");
+
 const state = {
-  unit: "C",
+  unit: storedUnit === "F" ? "F" : "C",
+  savedCities: Array.isArray(readStorage(STORAGE_KEYS.savedCities, []))
+    ? readStorage(STORAGE_KEYS.savedCities, [])
+    : [],
   currentCity: null,
   weatherData: null,
   lastRequestedCity: null,
@@ -38,6 +68,12 @@ const els = {
   currentSection: document.getElementById("current-section"),
   cityName: document.getElementById("city-name"),
   cityMeta: document.getElementById("city-meta"),
+  saveCityBtn: document.getElementById("save-city-btn"),
+  saveCityLabel: document.getElementById("save-city-label"),
+  unitRadios: document.querySelectorAll('input[name="unit"]'),
+  savedList: document.getElementById("saved-list"),
+  savedCount: document.getElementById("saved-count"),
+  savedEmpty: document.getElementById("saved-empty"),
   currentIcon: document.getElementById("current-icon"),
   currentTemp: document.getElementById("current-temp"),
   currentCondition: document.getElementById("current-condition"),
@@ -328,7 +364,139 @@ function renderWeather() {
   });
 
   els.forecastList.replaceChildren(...items);
+  updateSaveButton();
+  renderSavedCities();
   setViewState("data");
+}
+
+function isCitySaved(cityKey) {
+  return state.savedCities.some((item) => item.key === cityKey);
+}
+
+function updateSaveButton() {
+  if (!state.currentCity) return;
+  const saved = isCitySaved(state.currentCity.key);
+  els.saveCityBtn.setAttribute("aria-pressed", String(saved));
+  els.saveCityLabel.textContent = saved ? "Saved" : "Save city";
+}
+
+function renderSavedCities() {
+  const cities = state.savedCities;
+  els.savedCount.textContent = String(cities.length);
+  els.savedEmpty.hidden = cities.length > 0;
+  els.savedList.replaceChildren();
+
+  const items = cities.map((city) => {
+    const li = document.createElement("li");
+    li.className = "saved-item";
+    if (state.currentCity && state.currentCity.key === city.key) {
+      li.classList.add("is-active");
+    }
+
+    const selectBtn = document.createElement("button");
+    selectBtn.type = "button";
+    selectBtn.className = "saved-select-btn";
+    if (state.currentCity && state.currentCity.key === city.key) {
+      selectBtn.setAttribute("aria-current", "true");
+    }
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "saved-city-name";
+    nameSpan.textContent = city.name;
+    selectBtn.append(nameSpan);
+
+    const meta = formatCityMeta(city);
+    if (meta) {
+      const regionSpan = document.createElement("span");
+      regionSpan.className = "saved-city-region";
+      regionSpan.textContent = meta;
+      selectBtn.append(regionSpan);
+    }
+
+    selectBtn.addEventListener("click", () => {
+      loadWeatherForCity(city);
+    });
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "saved-remove-btn";
+    removeBtn.setAttribute("aria-label", `Remove ${city.name} from saved cities`);
+
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("aria-hidden", "true");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "2");
+    icon.setAttribute("stroke-linecap", "round");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M18 6 6 18M6 6l12 12");
+    icon.append(path);
+    removeBtn.append(icon);
+
+    removeBtn.addEventListener("click", () => {
+      removeSavedCity(city.key);
+    });
+
+    li.append(selectBtn, removeBtn);
+    return li;
+  });
+
+  els.savedList.append(...items);
+}
+
+function toggleSaveCurrentCity() {
+  const city = state.currentCity;
+  if (!city) return;
+
+  if (isCitySaved(city.key)) {
+    removeSavedCity(city.key);
+    return;
+  }
+
+  const entry = {
+    key: city.key,
+    id: city.id,
+    name: city.name,
+    admin1: city.admin1 || "",
+    country: city.country || "",
+    latitude: city.latitude,
+    longitude: city.longitude,
+  };
+
+  state.savedCities = [entry, ...state.savedCities].slice(0, MAX_SAVED_CITIES);
+  writeStorage(STORAGE_KEYS.savedCities, state.savedCities);
+  updateSaveButton();
+  renderSavedCities();
+  announce(`${city.name} added to saved cities.`);
+}
+
+function removeSavedCity(cityKey) {
+  const target = state.savedCities.find((item) => item.key === cityKey);
+  state.savedCities = state.savedCities.filter((item) => item.key !== cityKey);
+  writeStorage(STORAGE_KEYS.savedCities, state.savedCities);
+  updateSaveButton();
+  renderSavedCities();
+  if (target) {
+    announce(`${target.name} removed from saved cities.`);
+  }
+}
+
+function syncUnitRadios() {
+  els.unitRadios.forEach((radio) => {
+    radio.checked = radio.value === state.unit;
+  });
+}
+
+function setUnit(nextUnit) {
+  if (nextUnit !== "C" && nextUnit !== "F") return;
+  if (state.unit === nextUnit) return;
+  state.unit = nextUnit;
+  writeStorage(STORAGE_KEYS.unit, nextUnit);
+  if (state.weatherData) {
+    renderWeather();
+  }
+  announce(`Units switched to degrees ${nextUnit === "F" ? "Fahrenheit" : "Celsius"}.`);
 }
 
 async function loadWeatherForCity(city, { announceUpdate = true } = {}) {
@@ -347,6 +515,7 @@ async function loadWeatherForCity(city, { announceUpdate = true } = {}) {
 
     state.currentCity = { ...city, key: formatCityKey(city) };
     state.weatherData = data;
+    writeStorage(STORAGE_KEYS.lastCity, state.currentCity);
     renderWeather();
 
     if (announceUpdate) {
@@ -477,5 +646,24 @@ els.retryBtn.addEventListener("click", () => {
   }
 });
 
-// Load a default city on first visit so the app is immediately useful
-loadWeatherForCity(DEFAULT_CITY, { announceUpdate: false });
+els.saveCityBtn.addEventListener("click", toggleSaveCurrentCity);
+
+els.unitRadios.forEach((radio) => {
+  radio.addEventListener("change", (event) => {
+    if (event.target.checked) {
+      setUnit(event.target.value);
+    }
+  });
+});
+
+// Initialize persisted unit, saved cities list, and load last viewed city
+syncUnitRadios();
+renderSavedCities();
+
+const lastCity = readStorage(STORAGE_KEYS.lastCity, null);
+const initialCity =
+  lastCity && typeof lastCity.latitude === "number" && typeof lastCity.longitude === "number"
+    ? lastCity
+    : state.savedCities[0] || DEFAULT_CITY;
+
+loadWeatherForCity(initialCity, { announceUpdate: false });
