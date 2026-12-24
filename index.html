@@ -82,13 +82,25 @@
         </form>
       </search>
 
-      <fieldset class="unit-toggle">
-        <legend class="visually-hidden">Temperature unit</legend>
-        <input type="radio" id="unit-c" name="unit" value="C" class="unit-radio visually-hidden" checked>
-        <label for="unit-c" class="unit-label">°C</label>
-        <input type="radio" id="unit-f" name="unit" value="F" class="unit-radio visually-hidden">
-        <label for="unit-f" class="unit-label">°F</label>
-      </fieldset>
+      <div class="header-controls">
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          class="theme-toggle-btn"
+          aria-label="Theme: Auto. Click to switch theme"
+          title="Theme: Auto"
+        >
+          <span id="theme-toggle-label">Auto</span>
+        </button>
+
+        <fieldset class="unit-toggle">
+          <legend class="visually-hidden">Temperature unit</legend>
+          <input type="radio" id="unit-c" name="unit" value="C" class="unit-radio visually-hidden" checked>
+          <label for="unit-c" class="unit-label">°C</label>
+          <input type="radio" id="unit-f" name="unit" value="F" class="unit-radio visually-hidden">
+          <label for="unit-f" class="unit-label">°F</label>
+        </fieldset>
+      </div>
     </header>
 
     <div class="workspace">

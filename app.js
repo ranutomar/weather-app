@@ -25,7 +25,11 @@ const STORAGE_KEYS = {
   unit: "weather_app_unit",
   lastCity: "weather_app_last_city",
   recentSearches: "weather_app_recent_searches",
+  theme: "weather_app_theme",
 };
+
+const THEME_MODES = ["auto", "light", "dark"];
+const THEME_LABELS = { auto: "Auto", light: "Light", dark: "Dark" };
 
 const MAX_SAVED_CITIES = 12;
 const MAX_RECENT_SEARCHES = 5;
@@ -50,9 +54,11 @@ function writeStorage(key, value) {
 }
 
 const storedUnit = readStorage(STORAGE_KEYS.unit, "C");
+const storedTheme = readStorage(STORAGE_KEYS.theme, "auto");
 
 const state = {
   unit: storedUnit === "F" ? "F" : "C",
+  theme: THEME_MODES.includes(storedTheme) ? storedTheme : "auto",
   savedCities: Array.isArray(readStorage(STORAGE_KEYS.savedCities, []))
     ? readStorage(STORAGE_KEYS.savedCities, [])
     : [],
@@ -90,6 +96,8 @@ const els = {
   cityMeta: document.getElementById("city-meta"),
   saveCityBtn: document.getElementById("save-city-btn"),
   saveCityLabel: document.getElementById("save-city-label"),
+  themeToggleBtn: document.getElementById("theme-toggle-btn"),
+  themeToggleLabel: document.getElementById("theme-toggle-label"),
   unitRadios: document.querySelectorAll('input[name="unit"]'),
   savedList: document.getElementById("saved-list"),
   savedCount: document.getElementById("saved-count"),
@@ -881,6 +889,27 @@ function removeSavedCity(cityKey) {
   }
 }
 
+function applyTheme() {
+  const mode = state.theme;
+  if (mode === "auto") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", mode);
+  }
+  const label = THEME_LABELS[mode] || "Auto";
+  els.themeToggleLabel.textContent = label;
+  els.themeToggleBtn.setAttribute("aria-label", `Theme: ${label}. Click to switch theme`);
+  els.themeToggleBtn.title = `Theme: ${label}`;
+}
+
+function cycleTheme() {
+  const currentIdx = THEME_MODES.indexOf(state.theme);
+  state.theme = THEME_MODES[(currentIdx + 1) % THEME_MODES.length];
+  writeStorage(STORAGE_KEYS.theme, state.theme);
+  applyTheme();
+  announce(`Theme set to ${THEME_LABELS[state.theme]}.`);
+}
+
 function syncUnitRadios() {
   els.unitRadios.forEach((radio) => {
     radio.checked = radio.value === state.unit;
@@ -1193,6 +1222,7 @@ els.retryBtn.addEventListener("click", () => {
 });
 
 els.saveCityBtn.addEventListener("click", toggleSaveCurrentCity);
+els.themeToggleBtn.addEventListener("click", cycleTheme);
 els.clearSavedBtn.addEventListener("click", () => {
   els.clearSavedConfirm.hidden = false;
   els.cancelClearSaved.focus();
@@ -1240,7 +1270,8 @@ function renderQuickPicks() {
   els.quickPicksList.replaceChildren(...buttons);
 }
 
-// Initialize persisted unit, saved cities list, and load last viewed city
+// Initialize persisted theme, unit, saved cities list, and load last viewed city
+applyTheme();
 syncUnitRadios();
 renderSavedCities();
 renderQuickPicks();
