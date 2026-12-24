@@ -103,6 +103,7 @@ const els = {
   metricPrecip: document.getElementById("metric-precip"),
   metricSunrise: document.getElementById("metric-sunrise"),
   metricSunset: document.getElementById("metric-sunset"),
+  metricUv: document.getElementById("metric-uv"),
   updatedTime: document.getElementById("updated-time"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
@@ -153,6 +154,17 @@ function formatWind(kmh) {
     return `${Math.round(kmh * 0.621371)} mph`;
   }
   return `${Math.round(kmh)} km/h`;
+}
+
+function formatUvIndex(uv) {
+  if (typeof uv !== "number" || Number.isNaN(uv)) return "—";
+  const rounded = Math.round(uv);
+  let level = "Low";
+  if (uv >= 11) level = "Extreme";
+  else if (uv >= 8) level = "Very high";
+  else if (uv >= 6) level = "High";
+  else if (uv >= 3) level = "Moderate";
+  return `${rounded} · ${level}`;
 }
 
 function formatPrecip(mm) {
@@ -401,7 +413,7 @@ async function fetchWeather(city, signal) {
   );
   url.searchParams.set(
     "daily",
-    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"
   );
   url.searchParams.set("temperature_unit", "celsius");
   url.searchParams.set("wind_speed_unit", "kmh");
@@ -450,6 +462,7 @@ function renderWeather() {
   els.metricPrecip.textContent = formatPrecip(current.precipitation);
   els.metricSunrise.textContent = formatClockTime(data.daily.sunrise?.[0]);
   els.metricSunset.textContent = formatClockTime(data.daily.sunset?.[0]);
+  els.metricUv.textContent = formatUvIndex(data.daily.uv_index_max?.[0]);
   els.updatedTime.textContent = formatLocalTime(current.time, data.timezone);
 
   const daily = data.daily;
