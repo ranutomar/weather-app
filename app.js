@@ -12,6 +12,14 @@ const DEFAULT_CITY = {
   longitude: -0.12574,
 };
 
+const QUICK_PICKS = [
+  { id: "1850147", name: "Tokyo", admin1: "Tokyo", country: "Japan", latitude: 35.6895, longitude: 139.69171 },
+  { id: "5128581", name: "New York", admin1: "New York", country: "United States", latitude: 40.71427, longitude: -74.00597 },
+  { id: "2988507", name: "Paris", admin1: "Île-de-France", country: "France", latitude: 48.85341, longitude: 2.3488 },
+  { id: "2147714", name: "Sydney", admin1: "New South Wales", country: "Australia", latitude: -33.86785, longitude: 151.20732 },
+  { id: "1275339", name: "Mumbai", admin1: "Maharashtra", country: "India", latitude: 19.07283, longitude: 72.88261 },
+];
+
 const STORAGE_KEYS = {
   savedCities: "weather_app_saved_cities",
   unit: "weather_app_unit",
@@ -77,6 +85,7 @@ const els = {
   savedList: document.getElementById("saved-list"),
   savedCount: document.getElementById("saved-count"),
   savedEmpty: document.getElementById("saved-empty"),
+  quickPicksList: document.getElementById("quick-picks-list"),
   currentIcon: document.getElementById("current-icon"),
   currentTemp: document.getElementById("current-temp"),
   currentCondition: document.getElementById("current-condition"),
@@ -741,9 +750,24 @@ els.unitRadios.forEach((radio) => {
   });
 });
 
+function renderQuickPicks() {
+  const buttons = QUICK_PICKS.map((city) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-btn";
+    btn.textContent = city.name;
+    btn.addEventListener("click", () => {
+      loadWeatherForCity(city);
+    });
+    return btn;
+  });
+  els.quickPicksList.replaceChildren(...buttons);
+}
+
 // Initialize persisted unit, saved cities list, and load last viewed city
 syncUnitRadios();
 renderSavedCities();
+renderQuickPicks();
 
 const lastCity = readStorage(STORAGE_KEYS.lastCity, null);
 const initialCity =
