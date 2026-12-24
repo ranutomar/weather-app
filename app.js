@@ -1,0 +1,481 @@
+import { getWeatherInfo, createWeatherIcon } from "./weather-codes.js";
+
+const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
+const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const DEFAULT_CITY = {
+  id: "2643743",
+  name: "London",
+  admin1: "England",
+  country: "United Kingdom",
+  latitude: 51.50853,
+  longitude: -0.12574,
+};
+
+const state = {
+  unit: "C",
+  currentCity: null,
+  weatherData: null,
+  lastRequestedCity: null,
+  suggestions: [],
+  activeSuggestionIndex: -1,
+  suggestionAbort: null,
+  weatherAbort: null,
+  debounceTimer: null,
+};
+
+const els = {
+  form: document.getElementById("search-form"),
+  input: document.getElementById("city-input"),
+  submitBtn: document.getElementById("search-submit"),
+  suggestions: document.getElementById("search-suggestions"),
+  main: document.getElementById("weather-main"),
+  loadingPanel: document.getElementById("loading-panel"),
+  errorPanel: document.getElementById("error-panel"),
+  errorTitle: document.getElementById("error-title"),
+  errorMessage: document.getElementById("error-message"),
+  retryBtn: document.getElementById("retry-btn"),
+  emptyPanel: document.getElementById("empty-panel"),
+  currentSection: document.getElementById("current-section"),
+  cityName: document.getElementById("city-name"),
+  cityMeta: document.getElementById("city-meta"),
+  currentIcon: document.getElementById("current-icon"),
+  currentTemp: document.getElementById("current-temp"),
+  currentCondition: document.getElementById("current-condition"),
+  metricFeels: document.getElementById("metric-feels"),
+  metricHumidity: document.getElementById("metric-humidity"),
+  metricWind: document.getElementById("metric-wind"),
+  metricPrecip: document.getElementById("metric-precip"),
+  updatedTime: document.getElementById("updated-time"),
+  forecastSection: document.getElementById("forecast-section"),
+  forecastList: document.getElementById("forecast-list"),
+  liveStatus: document.getElementById("live-status"),
+};
+
+function announce(message) {
+  els.liveStatus.textContent = "";
+  window.setTimeout(() => {
+    els.liveStatus.textContent = message;
+  }, 50);
+}
+
+function formatTemp(celsius) {
+  if (typeof celsius !== "number" || Number.isNaN(celsius)) return "—";
+  const value = state.unit === "F" ? (celsius * 9) / 5 + 32 : celsius;
+  return `${Math.round(value)}°`;
+}
+
+function formatWind(kmh) {
+  if (typeof kmh !== "number" || Number.isNaN(kmh)) return "—";
+  if (state.unit === "F") {
+    return `${Math.round(kmh * 0.621371)} mph`;
+  }
+  return `${Math.round(kmh)} km/h`;
+}
+
+function formatPrecip(mm) {
+  if (typeof mm !== "number" || Number.isNaN(mm)) return "—";
+  if (state.unit === "F") {
+    return `${(mm * 0.0393701).toFixed(2)} in`;
+  }
+  return `${mm.toFixed(1)} mm`;
+}
+
+function formatCityMeta(city) {
+  return [city.admin1, city.country].filter(Boolean).join(", ");
+}
+
+function formatCityKey(city) {
+  if (city.id) return String(city.id);
+  return `${Number(city.latitude).toFixed(3)},${Number(city.longitude).toFixed(3)}`;
+}
+
+function formatLocalTime(isoTime, timeZone) {
+  if (!isoTime) return "";
+  try {
+    const [datePart, timePart = "00:00"] = isoTime.split("T");
+    const [year, month, day] = datePart.split("-").map(Number);
+    const [hour, minute] = timePart.split(":").map(Number);
+    const utcDate = new Date(Date.UTC(year, month - 1, day, hour, minute));
+    const formatted = new Intl.DateTimeFormat(undefined, {
+      weekday: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    }).format(utcDate);
+    return timeZone ? `Local time: ${formatted} (${timeZone.replaceAll("_", " ")})` : `Updated ${formatted}`;
+  } catch {
+    return `Updated ${isoTime.replace("T", " ")}`;
+  }
+}
+
+function formatForecastDay(isoDate, index) {
+  if (index === 0) return { day: "Today", date: formatShortDate(isoDate) };
+  if (index === 1) return { day: "Tomorrow", date: formatShortDate(isoDate) };
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" }).format(utcDate);
+  return { day: weekday, date: formatShortDate(isoDate) };
+}
+
+function formatShortDate(isoDate) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(utcDate);
+}
+
+function setViewState(view, { title = "", message = "" } = {}) {
+  const isLoading = view === "loading";
+  els.main.setAttribute("aria-busy", String(isLoading));
+  els.loadingPanel.hidden = !isLoading;
+  els.errorPanel.hidden = view !== "error";
+  els.emptyPanel.hidden = view !== "empty";
+  els.currentSection.hidden = view !== "data";
+  els.forecastSection.hidden = view !== "data";
+  els.submitBtn.disabled = isLoading;
+
+  if (view === "error") {
+    els.errorTitle.textContent = title || "Unable to load weather";
+    els.errorMessage.textContent = message || "Please try again in a moment.";
+  }
+}
+
+function hideSuggestions() {
+  state.suggestions = [];
+  state.activeSuggestionIndex = -1;
+  els.suggestions.hidden = true;
+  els.suggestions.replaceChildren();
+  els.input.setAttribute("aria-expanded", "false");
+  els.input.removeAttribute("aria-activedescendant");
+}
+
+function renderSuggestions(results) {
+  state.suggestions = results;
+  state.activeSuggestionIndex = -1;
+  els.suggestions.replaceChildren();
+
+  if (!results.length) {
+    hideSuggestions();
+    return;
+  }
+
+  results.forEach((city, idx) => {
+    const li = document.createElement("li");
+    li.id = `suggestion-${idx}`;
+    li.className = "suggestion-item";
+    li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", "false");
+
+    const primary = document.createElement("span");
+    primary.className = "suggestion-primary";
+    primary.textContent = city.name;
+
+    const meta = formatCityMeta(city);
+    li.append(primary);
+    if (meta) {
+      const secondary = document.createElement("span");
+      secondary.className = "suggestion-secondary";
+      secondary.textContent = meta;
+      li.append(secondary);
+    }
+
+    li.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      selectCity(city);
+    });
+
+    els.suggestions.append(li);
+  });
+
+  els.suggestions.hidden = false;
+  els.input.setAttribute("aria-expanded", "true");
+}
+
+function setActiveSuggestion(index) {
+  const items = els.suggestions.querySelectorAll(".suggestion-item");
+  if (!items.length) return;
+  const wrapped = (index + items.length) % items.length;
+  state.activeSuggestionIndex = wrapped;
+
+  items.forEach((item, idx) => {
+    const isSelected = idx === wrapped;
+    item.setAttribute("aria-selected", String(isSelected));
+    if (isSelected) {
+      els.input.setAttribute("aria-activedescendant", item.id);
+      item.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+async function fetchCities(query, signal) {
+  const url = new URL(GEOCODING_URL);
+  url.searchParams.set("name", query);
+  url.searchParams.set("count", "6");
+  url.searchParams.set("language", "en");
+  url.searchParams.set("format", "json");
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`City search failed (HTTP ${response.status}).`);
+  }
+
+  const data = await response.json();
+  return (data.results || []).map((item) => ({
+    id: String(item.id),
+    name: item.name,
+    admin1: item.admin1 || "",
+    country: item.country || "",
+    latitude: item.latitude,
+    longitude: item.longitude,
+  }));
+}
+
+async function fetchWeather(city, signal) {
+  const url = new URL(FORECAST_URL);
+  url.searchParams.set("latitude", String(city.latitude));
+  url.searchParams.set("longitude", String(city.longitude));
+  url.searchParams.set(
+    "current",
+    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m"
+  );
+  url.searchParams.set(
+    "daily",
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+  );
+  url.searchParams.set("temperature_unit", "celsius");
+  url.searchParams.set("wind_speed_unit", "kmh");
+  url.searchParams.set("precipitation_unit", "mm");
+  url.searchParams.set("timezone", "auto");
+  url.searchParams.set("forecast_days", "5");
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`Weather service returned HTTP ${response.status}.`);
+  }
+  return response.json();
+}
+
+function renderWeather() {
+  const city = state.currentCity;
+  const data = state.weatherData;
+  if (!city || !data || !data.current || !data.daily) return;
+
+  const current = data.current;
+  const isDay = Boolean(current.is_day);
+  const info = getWeatherInfo(current.weather_code, isDay);
+
+  document.body.dataset.condition = info.theme;
+  document.title = `${city.name} ${formatTemp(current.temperature_2m)} — Weather`;
+
+  els.cityName.textContent = city.name;
+  els.cityMeta.textContent = formatCityMeta(city) || `${city.latitude.toFixed(2)}°, ${city.longitude.toFixed(2)}°`;
+
+  els.currentIcon.replaceChildren(createWeatherIcon(info.icon));
+  els.currentTemp.textContent = formatTemp(current.temperature_2m);
+  els.currentCondition.textContent = info.label;
+
+  els.metricFeels.textContent = formatTemp(current.apparent_temperature);
+  els.metricHumidity.textContent = `${Math.round(current.relative_humidity_2m)}%`;
+  els.metricWind.textContent = formatWind(current.wind_speed_10m);
+  els.metricPrecip.textContent = formatPrecip(current.precipitation);
+  els.updatedTime.textContent = formatLocalTime(current.time, data.timezone);
+
+  const daily = data.daily;
+  const items = daily.time.slice(0, 5).map((dateStr, idx) => {
+    const dayInfo = getWeatherInfo(daily.weather_code[idx], true);
+    const { day, date } = formatForecastDay(dateStr, idx);
+    const precipProb = daily.precipitation_probability_max?.[idx];
+
+    const li = document.createElement("li");
+    li.className = "forecast-card";
+
+    const dayEl = document.createElement("div");
+    dayEl.className = "forecast-day";
+    dayEl.textContent = day;
+    const dateEl = document.createElement("span");
+    dateEl.className = "forecast-date";
+    dateEl.textContent = date;
+    dayEl.append(dateEl);
+
+    const iconWrap = document.createElement("div");
+    iconWrap.className = "forecast-icon";
+    iconWrap.setAttribute("aria-hidden", "true");
+    iconWrap.append(createWeatherIcon(dayInfo.icon));
+
+    const descEl = document.createElement("div");
+    descEl.className = "forecast-desc";
+    descEl.textContent = dayInfo.label;
+    if (typeof precipProb === "number" && precipProb > 0) {
+      const probEl = document.createElement("span");
+      probEl.className = "forecast-precip";
+      probEl.textContent = `${Math.round(precipProb)}% rain`;
+      descEl.append(probEl);
+    }
+
+    const tempsEl = document.createElement("div");
+    tempsEl.className = "forecast-temps";
+    const highEl = document.createElement("span");
+    highEl.className = "temp-high";
+    highEl.textContent = formatTemp(daily.temperature_2m_max[idx]);
+    highEl.setAttribute("aria-label", `High ${highEl.textContent}`);
+    const lowEl = document.createElement("span");
+    lowEl.className = "temp-low";
+    lowEl.textContent = formatTemp(daily.temperature_2m_min[idx]);
+    lowEl.setAttribute("aria-label", `Low ${lowEl.textContent}`);
+    tempsEl.append(highEl, lowEl);
+
+    li.append(dayEl, iconWrap, descEl, tempsEl);
+    return li;
+  });
+
+  els.forecastList.replaceChildren(...items);
+  setViewState("data");
+}
+
+async function loadWeatherForCity(city, { announceUpdate = true } = {}) {
+  if (state.weatherAbort) {
+    state.weatherAbort.abort();
+  }
+  const controller = new AbortController();
+  state.weatherAbort = controller;
+  state.lastRequestedCity = city;
+
+  setViewState("loading");
+
+  try {
+    const data = await fetchWeather(city, controller.signal);
+    if (controller.signal.aborted) return;
+
+    state.currentCity = { ...city, key: formatCityKey(city) };
+    state.weatherData = data;
+    renderWeather();
+
+    if (announceUpdate) {
+      const info = getWeatherInfo(data.current.weather_code, Boolean(data.current.is_day));
+      announce(`Loaded weather for ${city.name}: ${formatTemp(data.current.temperature_2m)}, ${info.label}.`);
+    }
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    setViewState("error", {
+      title: `Couldn't load weather for ${city.name}`,
+      message: error.message || "Check your internet connection and try again.",
+    });
+  }
+}
+
+function selectCity(city) {
+  hideSuggestions();
+  els.input.value = city.name;
+  loadWeatherForCity(city);
+}
+
+async function handleSearchSubmit(event) {
+  event.preventDefault();
+  window.clearTimeout(state.debounceTimer);
+
+  if (state.activeSuggestionIndex >= 0 && state.suggestions[state.activeSuggestionIndex]) {
+    selectCity(state.suggestions[state.activeSuggestionIndex]);
+    return;
+  }
+
+  const query = els.input.value.trim();
+  if (!query) {
+    hideSuggestions();
+    setViewState("error", {
+      title: "Enter a city name",
+      message: "Type a city such as Tokyo, Paris, or New York to look up the weather.",
+    });
+    els.input.focus();
+    return;
+  }
+
+  hideSuggestions();
+  setViewState("loading");
+
+  if (state.suggestionAbort) {
+    state.suggestionAbort.abort();
+  }
+  const controller = new AbortController();
+  state.suggestionAbort = controller;
+
+  try {
+    const results = await fetchCities(query, controller.signal);
+    if (controller.signal.aborted) return;
+
+    if (!results.length) {
+      setViewState("error", {
+        title: `No city found for "${query}"`,
+        message: "Check the spelling or try a nearby major city.",
+      });
+      return;
+    }
+
+    await loadWeatherForCity(results[0]);
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    setViewState("error", {
+      title: "Search unavailable",
+      message: error.message || "Unable to reach the geocoding service. Please try again.",
+    });
+  }
+}
+
+function handleSearchInput() {
+  window.clearTimeout(state.debounceTimer);
+  const query = els.input.value.trim();
+
+  if (query.length < 2) {
+    if (state.suggestionAbort) state.suggestionAbort.abort();
+    hideSuggestions();
+    return;
+  }
+
+  state.debounceTimer = window.setTimeout(async () => {
+    if (state.suggestionAbort) state.suggestionAbort.abort();
+    const controller = new AbortController();
+    state.suggestionAbort = controller;
+
+    try {
+      const results = await fetchCities(query, controller.signal);
+      if (!controller.signal.aborted && document.activeElement === els.input) {
+        renderSuggestions(results);
+      }
+    } catch {
+      hideSuggestions();
+    }
+  }, 260);
+}
+
+function handleSearchKeydown(event) {
+  if (event.isComposing) return;
+
+  if (els.suggestions.hidden) return;
+
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    setActiveSuggestion(state.activeSuggestionIndex + 1);
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    setActiveSuggestion(state.activeSuggestionIndex - 1);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    hideSuggestions();
+  }
+}
+
+els.form.addEventListener("submit", handleSearchSubmit);
+els.input.addEventListener("input", handleSearchInput);
+els.input.addEventListener("keydown", handleSearchKeydown);
+els.input.addEventListener("blur", () => {
+  window.setTimeout(hideSuggestions, 120);
+});
+
+els.retryBtn.addEventListener("click", () => {
+  if (state.lastRequestedCity) {
+    loadWeatherForCity(state.lastRequestedCity);
+  } else {
+    els.input.focus();
+  }
+});
+
+// Load a default city on first visit so the app is immediately useful
+loadWeatherForCity(DEFAULT_CITY, { announceUpdate: false });
