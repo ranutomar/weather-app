@@ -101,6 +101,8 @@ const els = {
   metricHumidity: document.getElementById("metric-humidity"),
   metricWind: document.getElementById("metric-wind"),
   metricPrecip: document.getElementById("metric-precip"),
+  metricSunrise: document.getElementById("metric-sunrise"),
+  metricSunset: document.getElementById("metric-sunset"),
   updatedTime: document.getElementById("updated-time"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
@@ -168,6 +170,18 @@ function formatCityMeta(city) {
 function formatCityKey(city) {
   if (city.id) return String(city.id);
   return `${Number(city.latitude).toFixed(3)},${Number(city.longitude).toFixed(3)}`;
+}
+
+function formatClockTime(isoTime) {
+  if (!isoTime || !isoTime.includes("T")) return "—";
+  const [, timePart = "00:00"] = isoTime.split("T");
+  const [hour, minute] = timePart.split(":").map(Number);
+  const utcDate = new Date(Date.UTC(2026, 0, 1, hour, minute));
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(utcDate);
 }
 
 function formatLocalTime(isoTime, timeZone) {
@@ -387,7 +401,7 @@ async function fetchWeather(city, signal) {
   );
   url.searchParams.set(
     "daily",
-    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
   );
   url.searchParams.set("temperature_unit", "celsius");
   url.searchParams.set("wind_speed_unit", "kmh");
@@ -434,6 +448,8 @@ function renderWeather() {
     els.metricWind.append(createWindArrow(current.wind_direction_10m));
   }
   els.metricPrecip.textContent = formatPrecip(current.precipitation);
+  els.metricSunrise.textContent = formatClockTime(data.daily.sunrise?.[0]);
+  els.metricSunset.textContent = formatClockTime(data.daily.sunset?.[0]);
   els.updatedTime.textContent = formatLocalTime(current.time, data.timezone);
 
   const daily = data.daily;
