@@ -105,6 +105,7 @@ const els = {
   metricSunset: document.getElementById("metric-sunset"),
   metricUv: document.getElementById("metric-uv"),
   metricPressure: document.getElementById("metric-pressure"),
+  metricClouds: document.getElementById("metric-clouds"),
   updatedTime: document.getElementById("updated-time"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
@@ -418,7 +419,7 @@ async function fetchWeather(city, signal) {
   url.searchParams.set("longitude", String(city.longitude));
   url.searchParams.set(
     "current",
-    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure"
+    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,cloud_cover"
   );
   url.searchParams.set(
     "daily",
@@ -473,6 +474,8 @@ function renderWeather() {
   els.metricSunset.textContent = formatClockTime(data.daily.sunset?.[0]);
   els.metricUv.textContent = formatUvIndex(data.daily.uv_index_max?.[0]);
   els.metricPressure.textContent = formatPressure(current.surface_pressure);
+  els.metricClouds.textContent =
+    typeof current.cloud_cover === "number" ? `${Math.round(current.cloud_cover)}%` : "—";
   els.updatedTime.textContent = formatLocalTime(current.time, data.timezone);
 
   const daily = data.daily;

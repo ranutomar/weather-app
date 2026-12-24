@@ -765,7 +765,8 @@
     }
 
     .metrics-grid {
-      flex: 0 1 22rem;
+      flex: 0 1 28rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
