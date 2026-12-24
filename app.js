@@ -434,7 +434,7 @@ async function fetchWeather(city, signal) {
   );
   url.searchParams.set(
     "daily",
-    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max"
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max"
   );
   url.searchParams.set("temperature_unit", "celsius");
   url.searchParams.set("wind_speed_unit", "kmh");
@@ -522,8 +522,8 @@ function renderForecastDetail() {
   const entries = [
     ["Max Wind", formatWind(daily.wind_speed_10m_max?.[idx])],
     ["UV Index (max)", formatUvIndex(daily.uv_index_max?.[idx])],
-    ["Sunrise", formatClockTime(daily.sunrise?.[idx])],
-    ["Sunset", formatClockTime(daily.sunset?.[idx])],
+    ["Precipitation", formatPrecip(daily.precipitation_sum?.[idx])],
+    ["Sunrise / Sunset", `${formatClockTime(daily.sunrise?.[idx])} / ${formatClockTime(daily.sunset?.[idx])}`],
   ];
 
   entries.forEach(([label, value]) => {
@@ -602,6 +602,7 @@ function renderWeather() {
     const dayInfo = getWeatherInfo(daily.weather_code[idx], true);
     const { day, date } = formatForecastDay(dateStr, idx);
     const precipProb = daily.precipitation_probability_max?.[idx];
+    const precipSum = daily.precipitation_sum?.[idx];
 
     const li = document.createElement("li");
     const btn = document.createElement("button");
@@ -627,10 +628,13 @@ function renderWeather() {
     const descEl = document.createElement("div");
     descEl.className = "forecast-desc";
     descEl.textContent = dayInfo.label;
-    if (typeof precipProb === "number" && precipProb > 0) {
+    if ((typeof precipProb === "number" && precipProb > 0) || (typeof precipSum === "number" && precipSum > 0)) {
       const probEl = document.createElement("span");
       probEl.className = "forecast-precip";
-      probEl.textContent = `${Math.round(precipProb)}% rain`;
+      const parts = [];
+      if (typeof precipProb === "number" && precipProb > 0) parts.push(`${Math.round(precipProb)}%`);
+      if (typeof precipSum === "number" && precipSum >= 0.1) parts.push(formatPrecip(precipSum));
+      probEl.textContent = parts.length ? parts.join(" · ") : "Trace";
       descEl.append(probEl);
     }
 
