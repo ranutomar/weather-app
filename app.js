@@ -110,6 +110,7 @@ const els = {
   updatedTime: document.getElementById("updated-time"),
   refreshBtn: document.getElementById("refresh-btn"),
   hourlySection: document.getElementById("hourly-section"),
+  hourlySummary: document.getElementById("hourly-summary"),
   hourlyList: document.getElementById("hourly-list"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
@@ -469,18 +470,42 @@ function renderHourlyForecast(data) {
   if (startIndex < 0) startIndex = 0;
 
   const sliceEnd = Math.min(startIndex + 24, hourly.time.length);
+  let peakRainIdx = -1;
+  let peakRainVal = 0;
+  for (let i = startIndex; i < sliceEnd; i += 1) {
+    const p = hourly.precipitation_probability?.[i] ?? 0;
+    if (p > peakRainVal) {
+      peakRainVal = p;
+      peakRainIdx = i;
+    }
+  }
+
+  els.hourlySummary.textContent =
+    peakRainVal >= 20 && peakRainIdx >= 0
+      ? `Peak rain: ${Math.round(peakRainVal)}% at ${peakRainIdx === startIndex ? "Now" : formatHourLabel(hourly.time[peakRainIdx])}`
+      : "Low chance of rain";
+
   const cards = [];
 
   for (let i = startIndex; i < sliceEnd; i += 1) {
+    const isNow = i === startIndex;
+    const isPeakRain = peakRainVal >= 20 && i === peakRainIdx;
     const info = getWeatherInfo(hourly.weather_code[i], Boolean(hourly.is_day?.[i] ?? 1));
     const precip = hourly.precipitation_probability?.[i];
 
     const li = document.createElement("li");
     li.className = "hourly-card";
+    if (isNow) {
+      li.classList.add("is-now");
+      li.setAttribute("aria-current", "time");
+    }
+    if (isPeakRain) {
+      li.classList.add("is-peak-rain");
+    }
 
     const timeEl = document.createElement("span");
     timeEl.className = "hourly-time";
-    timeEl.textContent = formatHourLabel(hourly.time[i]);
+    timeEl.textContent = isNow ? "Now" : formatHourLabel(hourly.time[i]);
 
     const iconWrap = document.createElement("div");
     iconWrap.className = "hourly-icon";

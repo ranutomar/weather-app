@@ -850,6 +850,34 @@
     text-align: center;
   }
 
+  .hourly-card.is-now {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .hourly-card.is-now .hourly-time {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .hourly-card.is-peak-rain .hourly-precip {
+    font-weight: 750;
+  }
+
+  .hourly-summary {
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hourly-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
   .hourly-time {
     font-size: 0.75rem;
     font-weight: 600;
