@@ -29,6 +29,8 @@ const STORAGE_KEYS = {
 
 const MAX_SAVED_CITIES = 12;
 const MAX_RECENT_SEARCHES = 5;
+const MAX_SEARCH_CACHE = 20;
+const searchCache = new Map();
 
 function readStorage(key, fallback) {
   try {
@@ -310,6 +312,14 @@ function formatPopulation(pop) {
 }
 
 async function fetchCities(query, signal) {
+  const cacheKey = query.trim().toLowerCase();
+  if (searchCache.has(cacheKey)) {
+    const cached = searchCache.get(cacheKey);
+    searchCache.delete(cacheKey);
+    searchCache.set(cacheKey, cached);
+    return cached;
+  }
+
   const url = new URL(GEOCODING_URL);
   url.searchParams.set("name", query);
   url.searchParams.set("count", "6");
@@ -322,7 +332,7 @@ async function fetchCities(query, signal) {
   }
 
   const data = await response.json();
-  return (data.results || []).map((item) => ({
+  const mapped = (data.results || []).map((item) => ({
     id: String(item.id),
     name: item.name,
     admin1: item.admin1 || "",
@@ -332,6 +342,13 @@ async function fetchCities(query, signal) {
     latitude: item.latitude,
     longitude: item.longitude,
   }));
+
+  if (searchCache.size >= MAX_SEARCH_CACHE) {
+    const oldestKey = searchCache.keys().next().value;
+    searchCache.delete(oldestKey);
+  }
+  searchCache.set(cacheKey, mapped);
+  return mapped;
 }
 
 async function fetchWeather(city, signal) {
