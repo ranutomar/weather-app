@@ -745,6 +745,16 @@
     font-size: 1.125rem;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .wind-arrow {
+    inline-size: 0.95rem;
+    block-size: 0.95rem;
+    color: var(--accent);
+    flex-shrink: 0;
   }
 
   @container hero (min-width: 34rem) {

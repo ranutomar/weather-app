@@ -120,6 +120,31 @@ function formatTemp(celsius) {
   return `${Math.round(value)}°`;
 }
 
+const COMPASS_DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
+function formatCompassDirection(degrees) {
+  if (typeof degrees !== "number" || Number.isNaN(degrees)) return "";
+  const idx = Math.round((((degrees % 360) + 360) % 360) / 45) % 8;
+  return COMPASS_DIRS[idx];
+}
+
+function createWindArrow(degrees) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "wind-arrow");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.style.transform = `rotate(${Math.round(degrees + 180)}deg)`;
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M12 19V5m0 0-5 5m5-5 5 5");
+  svg.append(path);
+  return svg;
+}
+
 function formatWind(kmh) {
   if (typeof kmh !== "number" || Number.isNaN(kmh)) return "—";
   if (state.unit === "F") {
@@ -358,7 +383,7 @@ async function fetchWeather(city, signal) {
   url.searchParams.set("longitude", String(city.longitude));
   url.searchParams.set(
     "current",
-    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m"
+    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m"
   );
   url.searchParams.set(
     "daily",
@@ -399,7 +424,15 @@ function renderWeather() {
 
   els.metricFeels.textContent = formatTemp(current.apparent_temperature);
   els.metricHumidity.textContent = `${Math.round(current.relative_humidity_2m)}%`;
-  els.metricWind.textContent = formatWind(current.wind_speed_10m);
+  const windDir = formatCompassDirection(current.wind_direction_10m);
+  els.metricWind.replaceChildren();
+  const windText = document.createTextNode(
+    windDir ? `${formatWind(current.wind_speed_10m)} ${windDir}` : formatWind(current.wind_speed_10m)
+  );
+  els.metricWind.append(windText);
+  if (typeof current.wind_direction_10m === "number") {
+    els.metricWind.append(createWindArrow(current.wind_direction_10m));
+  }
   els.metricPrecip.textContent = formatPrecip(current.precipitation);
   els.updatedTime.textContent = formatLocalTime(current.time, data.timezone);
 
