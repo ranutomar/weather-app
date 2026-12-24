@@ -107,6 +107,7 @@ const els = {
   metricPressure: document.getElementById("metric-pressure"),
   metricClouds: document.getElementById("metric-clouds"),
   updatedTime: document.getElementById("updated-time"),
+  refreshBtn: document.getElementById("refresh-btn"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
   liveStatus: document.getElementById("live-status"),
@@ -249,6 +250,7 @@ function setViewState(view, { title = "", message = "" } = {}) {
   els.currentSection.hidden = view !== "data";
   els.forecastSection.hidden = view !== "data";
   els.submitBtn.disabled = isLoading;
+  els.refreshBtn.disabled = isLoading;
 
   if (view === "error") {
     els.errorTitle.textContent = title || "Unable to load weather";
@@ -899,6 +901,12 @@ els.retryBtn.addEventListener("click", () => {
 });
 
 els.saveCityBtn.addEventListener("click", toggleSaveCurrentCity);
+
+els.refreshBtn.addEventListener("click", () => {
+  if (state.currentCity) {
+    loadWeatherForCity(state.currentCity);
+  }
+});
 
 els.unitRadios.forEach((radio) => {
   radio.addEventListener("change", (event) => {
