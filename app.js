@@ -24,9 +24,11 @@ const STORAGE_KEYS = {
   savedCities: "weather_app_saved_cities",
   unit: "weather_app_unit",
   lastCity: "weather_app_last_city",
+  recentSearches: "weather_app_recent_searches",
 };
 
 const MAX_SAVED_CITIES = 12;
+const MAX_RECENT_SEARCHES = 5;
 
 function readStorage(key, fallback) {
   try {
@@ -51,6 +53,9 @@ const state = {
   unit: storedUnit === "F" ? "F" : "C",
   savedCities: Array.isArray(readStorage(STORAGE_KEYS.savedCities, []))
     ? readStorage(STORAGE_KEYS.savedCities, [])
+    : [],
+  recentSearches: Array.isArray(readStorage(STORAGE_KEYS.recentSearches, []))
+    ? readStorage(STORAGE_KEYS.recentSearches, [])
     : [],
   currentCity: null,
   weatherData: null,
@@ -196,7 +201,25 @@ function hideSuggestions() {
   els.input.removeAttribute("aria-activedescendant");
 }
 
-function renderSuggestions(results) {
+function recordRecentSearch(city) {
+  const key = formatCityKey(city);
+  const entry = {
+    key,
+    id: city.id || key,
+    name: city.name,
+    admin1: city.admin1 || "",
+    country: city.country || "",
+    latitude: city.latitude,
+    longitude: city.longitude,
+  };
+  state.recentSearches = [
+    entry,
+    ...state.recentSearches.filter((item) => item.key !== key),
+  ].slice(0, MAX_RECENT_SEARCHES);
+  writeStorage(STORAGE_KEYS.recentSearches, state.recentSearches);
+}
+
+function renderSuggestions(results, headingText = "") {
   state.suggestions = results;
   state.activeSuggestionIndex = -1;
   els.suggestions.replaceChildren();
@@ -204,6 +227,14 @@ function renderSuggestions(results) {
   if (!results.length) {
     hideSuggestions();
     return;
+  }
+
+  if (headingText) {
+    const label = document.createElement("li");
+    label.className = "suggestion-heading";
+    label.setAttribute("role", "presentation");
+    label.textContent = headingText;
+    els.suggestions.append(label);
   }
 
   results.forEach((city, idx) => {
@@ -551,6 +582,7 @@ function selectCity(city) {
   hideSuggestions();
   els.input.value = city.name;
   updateClearButton();
+  recordRecentSearch(city);
   loadWeatherForCity(city);
 }
 
@@ -595,6 +627,7 @@ async function handleSearchSubmit(event) {
       return;
     }
 
+    recordRecentSearch(results[0]);
     await loadWeatherForCity(results[0]);
   } catch (error) {
     if (error.name === "AbortError") return;
@@ -727,6 +760,11 @@ els.clearSearchBtn.addEventListener("click", () => {
 });
 els.locateBtn.addEventListener("click", handleUseMyLocation);
 els.input.addEventListener("input", handleSearchInput);
+els.input.addEventListener("focus", () => {
+  if (!els.input.value.trim() && state.recentSearches.length) {
+    renderSuggestions(state.recentSearches, "Recent searches");
+  }
+});
 els.input.addEventListener("keydown", handleSearchKeydown);
 els.input.addEventListener("blur", () => {
   window.setTimeout(hideSuggestions, 120);

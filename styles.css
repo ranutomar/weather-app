@@ -431,6 +431,15 @@
     color: var(--text-muted);
   }
 
+  .suggestion-heading {
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+
   /* Unit Toggle */
   .unit-toggle {
     grid-area: unit;
