@@ -85,6 +85,7 @@ const els = {
   submitBtn: document.getElementById("search-submit"),
   suggestions: document.getElementById("search-suggestions"),
   main: document.getElementById("weather-main"),
+  offlineBanner: document.getElementById("offline-banner"),
   loadingPanel: document.getElementById("loading-panel"),
   errorPanel: document.getElementById("error-panel"),
   errorTitle: document.getElementById("error-title"),
@@ -1280,7 +1281,27 @@ function renderQuickPicks() {
   els.quickPicksList.replaceChildren(...buttons);
 }
 
+function syncOfflineBanner() {
+  const isOffline = !navigator.onLine;
+  els.offlineBanner.hidden = !isOffline;
+}
+
+window.addEventListener("offline", () => {
+  syncOfflineBanner();
+  announce("You are offline. Showing the last loaded forecast.");
+});
+
+window.addEventListener("online", () => {
+  syncOfflineBanner();
+  announce("Back online. Refreshing weather data.");
+  if (state.currentCity) {
+    loadWeatherForCity(state.currentCity, { announceUpdate: false });
+    refreshSavedCitiesWeather();
+  }
+});
+
 // Initialize persisted theme, unit, saved cities list, and load last viewed city
+syncOfflineBanner();
 applyTheme();
 syncUnitRadios();
 renderSavedCities();
