@@ -541,6 +541,12 @@ function renderWeather() {
   els.updatedTime.textContent = formatLocalTime(current.time, data.timezone);
 
   const daily = data.daily;
+  const maxTemps = daily.temperature_2m_max.slice(0, 5);
+  const minTemps = daily.temperature_2m_min.slice(0, 5);
+  const globalMin = Math.min(...minTemps);
+  const globalMax = Math.max(...maxTemps);
+  const tempSpan = Math.max(globalMax - globalMin, 1);
+
   const items = daily.time.slice(0, 5).map((dateStr, idx) => {
     const dayInfo = getWeatherInfo(daily.weather_code[idx], true);
     const { day, date } = formatForecastDay(dateStr, idx);
@@ -584,7 +590,18 @@ function renderWeather() {
     lowEl.setAttribute("aria-label", `Low ${lowEl.textContent}`);
     tempsEl.append(highEl, lowEl);
 
-    li.append(dayEl, iconWrap, descEl, tempsEl);
+    const rangeTrack = document.createElement("div");
+    rangeTrack.className = "temp-range-track";
+    rangeTrack.setAttribute("aria-hidden", "true");
+    const rangeFill = document.createElement("span");
+    rangeFill.className = "temp-range-fill";
+    const startPct = ((daily.temperature_2m_min[idx] - globalMin) / tempSpan) * 100;
+    const widthPct = Math.max(((daily.temperature_2m_max[idx] - daily.temperature_2m_min[idx]) / tempSpan) * 100, 10);
+    rangeFill.style.insetInlineStart = `${startPct}%`;
+    rangeFill.style.inlineSize = `${Math.min(widthPct, 100 - startPct)}%`;
+    rangeTrack.append(rangeFill);
+
+    li.append(dayEl, iconWrap, descEl, rangeTrack, tempsEl);
     return li;
   });
 
