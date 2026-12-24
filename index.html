@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Weather forecast app powered by the free Open-Meteo API with city search, current conditions, 5-day forecast, saved cities, and °C/°F toggle.">
+  <title>Weather — Forecast &amp; Conditions</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='8' fill='%23f59e0b'/%3E%3Cg stroke='%23f59e0b' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M16 3v3M16 26v3M3 16h3M26 16h3M6.8 6.8l2.1 2.1M23.1 23.1l2.1 2.1M25.2 6.8l-2.1 2.1M8.9 23.1l-2.1 2.1'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-condition="default">
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to main content</a>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <h1 id="main-heading" class="brand-title" tabindex="-1">Weather</h1>
+      </div>
+
+      <search class="search-region" aria-label="City weather search">
+        <form id="search-form" class="search-form" action="#" method="get" novalidate>
+          <label for="city-input" class="visually-hidden">Search for a city</label>
+          <div class="search-field">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input
+              type="search"
+              id="city-input"
+              name="city"
+              class="search-input"
+              placeholder="Search city (e.g., Tokyo, London)..."
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              enterkeyhint="search"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="search-suggestions"
+            >
+            <button type="submit" id="search-submit" class="search-submit">Search</button>
+          </div>
+          <ul
+            id="search-suggestions"
+            class="suggestions-list"
+            role="listbox"
+            aria-label="City suggestions"
+            hidden
+          ></ul>
+        </form>
+      </search>
+
+      <fieldset class="unit-toggle">
+        <legend class="visually-hidden">Temperature unit</legend>
+        <input type="radio" id="unit-c" name="unit" value="C" class="unit-radio visually-hidden" checked>
+        <label for="unit-c" class="unit-label">°C</label>
+        <input type="radio" id="unit-f" name="unit" value="F" class="unit-radio visually-hidden">
+        <label for="unit-f" class="unit-label">°F</label>
+      </fieldset>
+    </header>
+
+    <div class="workspace">
+      <main id="weather-main" class="main-content" aria-busy="false">
+        <div id="loading-panel" class="state-card loading-card" hidden>
+          <progress class="loading-bar" aria-label="Loading weather data"></progress>
+          <p class="state-text">Fetching latest forecast…</p>
+        </div>
+
+        <div id="error-panel" class="state-card error-card" role="alert" hidden>
+          <svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 8v4M12 16h.01"></path>
+          </svg>
+          <div class="state-copy">
+            <p id="error-title" class="state-title">Unable to load weather</p>
+            <p id="error-message" class="state-text">Please check the city name or your connection and try again.</p>
+          </div>
+          <button type="button" id="retry-btn" class="btn-secondary">Try again</button>
+        </div>
+
+        <div id="empty-panel" class="state-card empty-card">
+          <svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+          </svg>
+          <div class="state-copy">
+            <p class="state-title">Check the forecast anywhere</p>
+            <p class="state-text">Search for a city above to view current conditions and the 5-day outlook.</p>
+          </div>
+        </div>
+
+        <section id="current-section" class="weather-hero" aria-labelledby="city-name" hidden>
+          <div class="hero-header">
+            <div class="location-info">
+              <h2 id="city-name" class="city-name">—</h2>
+              <p id="city-meta" class="city-meta">—</p>
+            </div>
+            <button type="button" id="save-city-btn" class="save-city-btn" aria-pressed="false" hidden>
+              <svg class="save-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path>
+              </svg>
+              <span id="save-city-label">Save city</span>
+            </button>
+          </div>
+
+          <div class="hero-body">
+            <div class="temp-cluster">
+              <div id="current-icon" class="hero-icon" aria-hidden="true"></div>
+              <div class="temp-readout">
+                <p id="current-temp" class="hero-temp">—°</p>
+                <p id="current-condition" class="hero-condition">—</p>
+              </div>
+            </div>
+
+            <dl class="metrics-grid">
+              <div class="metric-item">
+                <dt class="metric-label">Feels like</dt>
+                <dd id="metric-feels" class="metric-value">—</dd>
+              </div>
+              <div class="metric-item">
+                <dt class="metric-label">Humidity</dt>
+                <dd id="metric-humidity" class="metric-value">—</dd>
+              </div>
+              <div class="metric-item">
+                <dt class="metric-label">Wind</dt>
+                <dd id="metric-wind" class="metric-value">—</dd>
+              </div>
+              <div class="metric-item">
+                <dt class="metric-label">Precipitation</dt>
+                <dd id="metric-precip" class="metric-value">—</dd>
+              </div>
+            </dl>
+          </div>
+
+          <p id="updated-time" class="updated-time"></p>
+        </section>
+
+        <section id="forecast-section" class="forecast-section" aria-labelledby="forecast-heading" hidden>
+          <h2 id="forecast-heading" class="section-heading">5-Day Forecast</h2>
+          <ol id="forecast-list" class="forecast-grid"></ol>
+        </section>
+      </main>
+
+      <aside class="saved-panel" aria-labelledby="saved-heading" hidden>
+        <div class="saved-header">
+          <h2 id="saved-heading" class="section-heading">Saved Cities</h2>
+          <span id="saved-count" class="saved-count">0</span>
+        </div>
+        <ul id="saved-list" class="saved-list"></ul>
+        <p id="saved-empty" class="saved-empty">Bookmark a city to switch between locations quickly.</p>
+      </aside>
+    </div>
+
+    <footer class="app-footer">
+      <p>
+        Weather data by
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+      </p>
+    </footer>
+  </div>
+
+  <div id="live-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
