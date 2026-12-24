@@ -108,6 +108,8 @@ const els = {
   metricClouds: document.getElementById("metric-clouds"),
   updatedTime: document.getElementById("updated-time"),
   refreshBtn: document.getElementById("refresh-btn"),
+  hourlySection: document.getElementById("hourly-section"),
+  hourlyList: document.getElementById("hourly-list"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
   liveStatus: document.getElementById("live-status"),
@@ -248,6 +250,7 @@ function setViewState(view, { title = "", message = "" } = {}) {
   els.errorPanel.hidden = view !== "error";
   els.emptyPanel.hidden = view !== "empty";
   els.currentSection.hidden = view !== "data";
+  els.hourlySection.hidden = view !== "data";
   els.forecastSection.hidden = view !== "data";
   els.submitBtn.disabled = isLoading;
   els.refreshBtn.disabled = isLoading;
@@ -424,6 +427,10 @@ async function fetchWeather(city, signal) {
     "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,cloud_cover"
   );
   url.searchParams.set(
+    "hourly",
+    "temperature_2m,weather_code,precipitation_probability,is_day"
+  );
+  url.searchParams.set(
     "daily",
     "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"
   );
@@ -438,6 +445,59 @@ async function fetchWeather(city, signal) {
     throw new Error(`Weather service returned HTTP ${response.status}.`);
   }
   return response.json();
+}
+
+function formatHourLabel(isoTime) {
+  if (!isoTime || !isoTime.includes("T")) return "";
+  const [, timePart = "00:00"] = isoTime.split("T");
+  const [hour] = timePart.split(":").map(Number);
+  const utcDate = new Date(Date.UTC(2026, 0, 1, hour, 0));
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric", timeZone: "UTC" }).format(utcDate);
+}
+
+function renderHourlyForecast(data) {
+  const hourly = data.hourly;
+  if (!hourly || !Array.isArray(hourly.time) || !hourly.time.length) {
+    els.hourlyList.replaceChildren();
+    return;
+  }
+
+  const currentHourPrefix = (data.current?.time || "").slice(0, 13);
+  let startIndex = hourly.time.findIndex((t) => t.slice(0, 13) >= currentHourPrefix);
+  if (startIndex < 0) startIndex = 0;
+
+  const sliceEnd = Math.min(startIndex + 24, hourly.time.length);
+  const cards = [];
+
+  for (let i = startIndex; i < sliceEnd; i += 1) {
+    const info = getWeatherInfo(hourly.weather_code[i], Boolean(hourly.is_day?.[i] ?? 1));
+    const precip = hourly.precipitation_probability?.[i];
+
+    const li = document.createElement("li");
+    li.className = "hourly-card";
+
+    const timeEl = document.createElement("span");
+    timeEl.className = "hourly-time";
+    timeEl.textContent = formatHourLabel(hourly.time[i]);
+
+    const iconWrap = document.createElement("div");
+    iconWrap.className = "hourly-icon";
+    iconWrap.setAttribute("aria-hidden", "true");
+    iconWrap.append(createWeatherIcon(info.icon));
+
+    const tempEl = document.createElement("span");
+    tempEl.className = "hourly-temp";
+    tempEl.textContent = formatTemp(hourly.temperature_2m[i]);
+
+    const precipEl = document.createElement("span");
+    precipEl.className = "hourly-precip";
+    precipEl.textContent = typeof precip === "number" && precip >= 10 ? `${Math.round(precip)}%` : "";
+
+    li.append(timeEl, iconWrap, tempEl, precipEl);
+    cards.push(li);
+  }
+
+  els.hourlyList.replaceChildren(...cards);
 }
 
 function renderWeather() {
@@ -529,6 +589,7 @@ function renderWeather() {
   });
 
   els.forecastList.replaceChildren(...items);
+  renderHourlyForecast(data);
   updateSaveButton();
   renderSavedCities();
   setViewState("data");

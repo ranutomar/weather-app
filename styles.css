@@ -819,6 +819,68 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Hourly forecast strip */
+  .hourly-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .hourly-strip {
+    display: flex;
+    gap: var(--space-2);
+    overflow-x: auto;
+    padding-block-end: var(--space-2);
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+
+  .hourly-card {
+    flex: 0 0 4.75rem;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-2);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .hourly-time {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .hourly-icon {
+    inline-size: 2rem;
+    block-size: 2rem;
+    display: grid;
+    place-items: center;
+  }
+
+  .hourly-icon svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .hourly-temp {
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .hourly-precip {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--accent);
+    min-block-size: 0.95rem;
+  }
+
   /* 5-day forecast */
   .forecast-section {
     container-type: inline-size;
