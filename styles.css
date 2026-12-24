@@ -913,6 +913,47 @@
     border: 1px solid var(--border-subtle);
     box-shadow: 0 4px 16px -8px rgb(15 23 42 / 0.1);
     backdrop-filter: blur(10px);
+    inline-size: 100%;
+    text-align: start;
+    cursor: pointer;
+    transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  }
+
+  .forecast-card:hover {
+    border-color: var(--border-strong);
+  }
+
+  .forecast-card[aria-expanded="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .forecast-detail {
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .forecast-detail-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .forecast-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  @container forecast (min-width: 34rem) {
+    .forecast-detail-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 
   .forecast-day {

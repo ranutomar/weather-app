@@ -61,6 +61,7 @@ const state = {
     : [],
   currentCity: null,
   weatherData: null,
+  selectedForecastIndex: null,
   lastRequestedCity: null,
   suggestions: [],
   activeSuggestionIndex: -1,
@@ -112,6 +113,7 @@ const els = {
   hourlyList: document.getElementById("hourly-list"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
+  forecastDetail: document.getElementById("forecast-detail"),
   liveStatus: document.getElementById("live-status"),
 };
 
@@ -432,7 +434,7 @@ async function fetchWeather(city, signal) {
   );
   url.searchParams.set(
     "daily",
-    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max"
   );
   url.searchParams.set("temperature_unit", "celsius");
   url.searchParams.set("wind_speed_unit", "kmh");
@@ -500,6 +502,55 @@ function renderHourlyForecast(data) {
   els.hourlyList.replaceChildren(...cards);
 }
 
+function renderForecastDetail() {
+  const idx = state.selectedForecastIndex;
+  const daily = state.weatherData?.daily;
+  if (idx === null || !daily || !daily.time?.[idx]) {
+    els.forecastDetail.hidden = true;
+    els.forecastDetail.replaceChildren();
+    return;
+  }
+
+  const { day, date } = formatForecastDay(daily.time[idx], idx);
+  const title = document.createElement("p");
+  title.className = "forecast-detail-title";
+  title.textContent = `${day} (${date}) — Daily Details`;
+
+  const grid = document.createElement("dl");
+  grid.className = "forecast-detail-grid";
+
+  const entries = [
+    ["Max Wind", formatWind(daily.wind_speed_10m_max?.[idx])],
+    ["UV Index (max)", formatUvIndex(daily.uv_index_max?.[idx])],
+    ["Sunrise", formatClockTime(daily.sunrise?.[idx])],
+    ["Sunset", formatClockTime(daily.sunset?.[idx])],
+  ];
+
+  entries.forEach(([label, value]) => {
+    const wrap = document.createElement("div");
+    wrap.className = "metric-item";
+    const dt = document.createElement("dt");
+    dt.className = "metric-label";
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.className = "metric-value";
+    dd.textContent = value;
+    wrap.append(dt, dd);
+    grid.append(wrap);
+  });
+
+  els.forecastDetail.replaceChildren(title, grid);
+  els.forecastDetail.hidden = false;
+}
+
+function toggleForecastDay(idx) {
+  state.selectedForecastIndex = state.selectedForecastIndex === idx ? null : idx;
+  els.forecastList.querySelectorAll(".forecast-card").forEach((btn, i) => {
+    btn.setAttribute("aria-expanded", String(i === state.selectedForecastIndex));
+  });
+  renderForecastDetail();
+}
+
 function renderWeather() {
   const city = state.currentCity;
   const data = state.weatherData;
@@ -553,7 +604,12 @@ function renderWeather() {
     const precipProb = daily.precipitation_probability_max?.[idx];
 
     const li = document.createElement("li");
-    li.className = "forecast-card";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "forecast-card";
+    btn.setAttribute("aria-expanded", String(state.selectedForecastIndex === idx));
+    btn.setAttribute("aria-controls", "forecast-detail");
+    btn.addEventListener("click", () => toggleForecastDay(idx));
 
     const dayEl = document.createElement("div");
     dayEl.className = "forecast-day";
@@ -601,11 +657,13 @@ function renderWeather() {
     rangeFill.style.inlineSize = `${Math.min(widthPct, 100 - startPct)}%`;
     rangeTrack.append(rangeFill);
 
-    li.append(dayEl, iconWrap, descEl, rangeTrack, tempsEl);
+    btn.append(dayEl, iconWrap, descEl, rangeTrack, tempsEl);
+    li.append(btn);
     return li;
   });
 
   els.forecastList.replaceChildren(...items);
+  renderForecastDetail();
   renderHourlyForecast(data);
   updateSaveButton();
   renderSavedCities();
@@ -758,6 +816,7 @@ async function loadWeatherForCity(city, { announceUpdate = true } = {}) {
 
     state.currentCity = { ...city, key: formatCityKey(city) };
     state.weatherData = data;
+    state.selectedForecastIndex = null;
     writeStorage(STORAGE_KEYS.lastCity, state.currentCity);
     renderWeather();
 
