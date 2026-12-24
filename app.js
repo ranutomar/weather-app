@@ -109,6 +109,8 @@ const els = {
   metricPressure: document.getElementById("metric-pressure"),
   metricClouds: document.getElementById("metric-clouds"),
   updatedTime: document.getElementById("updated-time"),
+  shareBtn: document.getElementById("share-btn"),
+  shareBtnLabel: document.getElementById("share-btn-label"),
   refreshBtn: document.getElementById("refresh-btn"),
   hourlySection: document.getElementById("hourly-section"),
   hourlySummary: document.getElementById("hourly-summary"),
@@ -890,6 +892,60 @@ function setUnit(nextUnit) {
   announce(`Units switched to degrees ${nextUnit === "F" ? "Fahrenheit" : "Celsius"}.`);
 }
 
+function readCityFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const lat = Number(params.get("lat"));
+    const lon = Number(params.get("lon"));
+    const name = params.get("name")?.trim();
+    if (!name || !params.has("lat") || !params.has("lon") || Number.isNaN(lat) || Number.isNaN(lon)) {
+      return null;
+    }
+    return {
+      name,
+      admin1: params.get("admin1") || "",
+      country: params.get("country") || "",
+      latitude: lat,
+      longitude: lon,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function syncCityToUrl(city) {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set("name", city.name);
+    url.searchParams.set("lat", Number(city.latitude).toFixed(4));
+    url.searchParams.set("lon", Number(city.longitude).toFixed(4));
+    if (city.admin1) url.searchParams.set("admin1", city.admin1);
+    else url.searchParams.delete("admin1");
+    if (city.country) url.searchParams.set("country", city.country);
+    else url.searchParams.delete("country");
+    window.history.replaceState(null, "", url.toString());
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
+async function handleCopyLink() {
+  if (!state.currentCity) return;
+  syncCityToUrl(state.currentCity);
+  const shareUrl = window.location.href;
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    els.shareBtnLabel.textContent = "Copied!";
+    announce("Forecast link copied to clipboard.");
+  } catch {
+    els.shareBtnLabel.textContent = "Link ready";
+    announce("Share link updated in your browser address bar.");
+  }
+  window.setTimeout(() => {
+    els.shareBtnLabel.textContent = "Copy link";
+  }, 1800);
+}
+
 async function loadWeatherForCity(city, { announceUpdate = true } = {}) {
   if (state.weatherAbort) {
     state.weatherAbort.abort();
@@ -908,6 +964,7 @@ async function loadWeatherForCity(city, { announceUpdate = true } = {}) {
     state.weatherData = data;
     state.selectedForecastIndex = null;
     writeStorage(STORAGE_KEYS.lastCity, state.currentCity);
+    syncCityToUrl(state.currentCity);
     renderWeather();
 
     if (announceUpdate) {
@@ -1128,6 +1185,7 @@ els.retryBtn.addEventListener("click", () => {
 });
 
 els.saveCityBtn.addEventListener("click", toggleSaveCurrentCity);
+els.shareBtn.addEventListener("click", handleCopyLink);
 
 els.refreshBtn.addEventListener("click", () => {
   if (state.currentCity) {
@@ -1163,10 +1221,12 @@ renderSavedCities();
 renderQuickPicks();
 refreshSavedCitiesWeather();
 
+const urlCity = readCityFromUrl();
 const lastCity = readStorage(STORAGE_KEYS.lastCity, null);
 const initialCity =
-  lastCity && typeof lastCity.latitude === "number" && typeof lastCity.longitude === "number"
+  urlCity ||
+  (lastCity && typeof lastCity.latitude === "number" && typeof lastCity.longitude === "number"
     ? lastCity
-    : state.savedCities[0] || DEFAULT_CITY;
+    : state.savedCities[0] || DEFAULT_CITY);
 
 loadWeatherForCity(initialCity, { announceUpdate: false });
