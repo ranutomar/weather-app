@@ -93,6 +93,10 @@ const els = {
   unitRadios: document.querySelectorAll('input[name="unit"]'),
   savedList: document.getElementById("saved-list"),
   savedCount: document.getElementById("saved-count"),
+  clearSavedBtn: document.getElementById("clear-saved-btn"),
+  clearSavedConfirm: document.getElementById("clear-saved-confirm"),
+  confirmClearSaved: document.getElementById("confirm-clear-saved"),
+  cancelClearSaved: document.getElementById("cancel-clear-saved"),
   savedEmpty: document.getElementById("saved-empty"),
   quickPicksList: document.getElementById("quick-picks-list"),
   currentIcon: document.getElementById("current-icon"),
@@ -717,6 +721,10 @@ function renderSavedCities() {
   const cities = state.savedCities;
   els.savedCount.textContent = String(cities.length);
   els.savedEmpty.hidden = cities.length > 0;
+  els.clearSavedBtn.hidden = cities.length < 2;
+  if (cities.length < 2) {
+    els.clearSavedConfirm.hidden = true;
+  }
   els.savedList.replaceChildren();
 
   const items = cities.map((city) => {
@@ -1185,6 +1193,23 @@ els.retryBtn.addEventListener("click", () => {
 });
 
 els.saveCityBtn.addEventListener("click", toggleSaveCurrentCity);
+els.clearSavedBtn.addEventListener("click", () => {
+  els.clearSavedConfirm.hidden = false;
+  els.cancelClearSaved.focus();
+});
+els.cancelClearSaved.addEventListener("click", () => {
+  els.clearSavedConfirm.hidden = true;
+  els.clearSavedBtn.focus();
+});
+els.confirmClearSaved.addEventListener("click", () => {
+  state.savedCities = [];
+  state.savedWeather = {};
+  writeStorage(STORAGE_KEYS.savedCities, []);
+  els.clearSavedConfirm.hidden = true;
+  updateSaveButton();
+  renderSavedCities();
+  announce("All saved cities removed.");
+});
 els.shareBtn.addEventListener("click", handleCopyLink);
 
 els.refreshBtn.addEventListener("click", () => {

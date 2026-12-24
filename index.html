@@ -223,7 +223,17 @@
       <aside class="saved-panel" aria-labelledby="saved-heading">
         <div class="saved-header">
           <h2 id="saved-heading" class="section-heading">Saved Cities</h2>
-          <span id="saved-count" class="saved-count">0</span>
+          <div class="saved-header-meta">
+            <span id="saved-count" class="saved-count">0</span>
+            <button type="button" id="clear-saved-btn" class="saved-clear-btn" hidden>Clear</button>
+          </div>
+        </div>
+        <div id="clear-saved-confirm" class="saved-confirm-bar" hidden>
+          <span>Remove all saved cities?</span>
+          <div class="saved-confirm-actions">
+            <button type="button" id="confirm-clear-saved" class="saved-confirm-danger">Remove all</button>
+            <button type="button" id="cancel-clear-saved" class="saved-clear-btn">Cancel</button>
+          </div>
         </div>
         <ul id="saved-list" class="saved-list"></ul>
         <p id="saved-empty" class="saved-empty">Bookmark a city to switch between locations quickly.</p>

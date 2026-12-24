@@ -1109,6 +1109,54 @@
     gap: var(--space-2);
   }
 
+  .saved-header-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .saved-clear-btn {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-sm);
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+  }
+
+  .saved-clear-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .saved-confirm-bar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    color: var(--danger-text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .saved-confirm-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .saved-confirm-danger {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--radius-sm);
+    background: var(--danger-text);
+    color: #ffffff;
+  }
+
   .saved-count {
     display: inline-grid;
     place-items: center;
