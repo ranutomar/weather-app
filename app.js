@@ -1,6 +1,7 @@
 import { getWeatherInfo, createWeatherIcon } from "./weather-codes.js";
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
+const REVERSE_GEOCODING_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const DEFAULT_CITY = {
   id: "2643743",
@@ -56,6 +57,7 @@ const state = {
 const els = {
   form: document.getElementById("search-form"),
   input: document.getElementById("city-input"),
+  locateBtn: document.getElementById("locate-btn"),
   submitBtn: document.getElementById("search-submit"),
   suggestions: document.getElementById("search-suggestions"),
   main: document.getElementById("weather-main"),
@@ -631,7 +633,77 @@ function handleSearchKeydown(event) {
   }
 }
 
+async function reverseGeocode(latitude, longitude) {
+  try {
+    const url = new URL(REVERSE_GEOCODING_URL);
+    url.searchParams.set("latitude", String(latitude));
+    url.searchParams.set("longitude", String(longitude));
+    url.searchParams.set("localityLanguage", "en");
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const data = await response.json();
+    const name = data.city || data.locality || data.principalSubdivision;
+    if (!name) return null;
+    return {
+      id: `geo-${latitude.toFixed(2)}-${longitude.toFixed(2)}`,
+      name,
+      admin1: data.principalSubdivision && data.principalSubdivision !== name ? data.principalSubdivision : "",
+      country: data.countryName || "",
+      latitude,
+      longitude,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function handleUseMyLocation() {
+  if (!navigator.geolocation) {
+    setViewState("error", {
+      title: "Location unavailable",
+      message: "Your browser doesn't support geolocation. Search for a city instead.",
+    });
+    return;
+  }
+
+  hideSuggestions();
+  els.locateBtn.disabled = true;
+  setViewState("loading");
+
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      const { latitude, longitude } = position.coords;
+      const resolved = await reverseGeocode(latitude, longitude);
+      const city = resolved || {
+        id: `geo-${latitude.toFixed(2)}-${longitude.toFixed(2)}`,
+        name: "Current location",
+        admin1: "",
+        country: `${latitude.toFixed(2)}°, ${longitude.toFixed(2)}°`,
+        latitude,
+        longitude,
+      };
+      els.input.value = city.name === "Current location" ? "" : city.name;
+      els.locateBtn.disabled = false;
+      loadWeatherForCity(city);
+    },
+    (error) => {
+      els.locateBtn.disabled = false;
+      const messages = {
+        1: "Location permission was denied. Allow access in your browser settings or search manually.",
+        2: "Your position could not be determined. Please try searching for a city instead.",
+        3: "Location lookup timed out. Please try again or search manually.",
+      };
+      setViewState("error", {
+        title: "Couldn't get your location",
+        message: messages[error.code] || "Please try searching for a city instead.",
+      });
+    },
+    { timeout: 10000, maximumAge: 300000 }
+  );
+}
+
 els.form.addEventListener("submit", handleSearchSubmit);
+els.locateBtn.addEventListener("click", handleUseMyLocation);
 els.input.addEventListener("input", handleSearchInput);
 els.input.addEventListener("keydown", handleSearchKeydown);
 els.input.addEventListener("blur", () => {

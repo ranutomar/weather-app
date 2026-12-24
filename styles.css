@@ -366,6 +366,27 @@
     background: var(--accent-hover);
   }
 
+  .icon-action-btn {
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: var(--radius-pill);
+    color: var(--text-muted);
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+  }
+
+  .icon-action-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+
+  .icon-action-btn svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+  }
+
   .suggestions-list {
     position: absolute;
     inset-block-start: calc(100% + var(--space-2));
