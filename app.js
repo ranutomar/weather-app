@@ -62,6 +62,7 @@ const state = {
   currentCity: null,
   weatherData: null,
   selectedForecastIndex: null,
+  savedWeather: {},
   lastRequestedCity: null,
   suggestions: [],
   activeSuggestionIndex: -1,
@@ -730,17 +731,36 @@ function renderSavedCities() {
       selectBtn.setAttribute("aria-current", "true");
     }
 
+    const textWrap = document.createElement("span");
+    textWrap.className = "saved-city-text";
+
     const nameSpan = document.createElement("span");
     nameSpan.className = "saved-city-name";
     nameSpan.textContent = city.name;
-    selectBtn.append(nameSpan);
+    textWrap.append(nameSpan);
 
     const meta = formatCityMeta(city);
     if (meta) {
       const regionSpan = document.createElement("span");
       regionSpan.className = "saved-city-region";
       regionSpan.textContent = meta;
-      selectBtn.append(regionSpan);
+      textWrap.append(regionSpan);
+    }
+
+    selectBtn.append(textWrap);
+
+    const mini = state.savedWeather[city.key];
+    if (mini && typeof mini.temp === "number") {
+      const weatherWrap = document.createElement("span");
+      weatherWrap.className = "saved-city-weather";
+      const iconWrap = document.createElement("span");
+      iconWrap.className = "saved-mini-icon";
+      iconWrap.setAttribute("aria-hidden", "true");
+      iconWrap.append(createWeatherIcon(getWeatherInfo(mini.code, mini.isDay).icon));
+      const tempSpan = document.createElement("span");
+      tempSpan.textContent = formatTemp(mini.temp);
+      weatherWrap.append(iconWrap, tempSpan);
+      selectBtn.append(weatherWrap);
     }
 
     selectBtn.addEventListener("click", () => {
@@ -775,6 +795,37 @@ function renderSavedCities() {
   els.savedList.append(...items);
 }
 
+async function refreshSavedCitiesWeather() {
+  if (!state.savedCities.length) return;
+  try {
+    const lats = state.savedCities.map((c) => c.latitude).join(",");
+    const lons = state.savedCities.map((c) => c.longitude).join(",");
+    const url = new URL(FORECAST_URL);
+    url.searchParams.set("latitude", lats);
+    url.searchParams.set("longitude", lons);
+    url.searchParams.set("current", "temperature_2m,weather_code,is_day");
+    url.searchParams.set("temperature_unit", "celsius");
+
+    const response = await fetch(url);
+    if (!response.ok) return;
+    const raw = await response.json();
+    const list = Array.isArray(raw) ? raw : [raw];
+    state.savedCities.forEach((city, idx) => {
+      const curr = list[idx]?.current;
+      if (curr && typeof curr.temperature_2m === "number") {
+        state.savedWeather[city.key] = {
+          temp: curr.temperature_2m,
+          code: curr.weather_code,
+          isDay: Boolean(curr.is_day),
+        };
+      }
+    });
+    renderSavedCities();
+  } catch {
+    // Non-blocking enhancement; ignore transient failures
+  }
+}
+
 function toggleSaveCurrentCity() {
   const city = state.currentCity;
   if (!city) return;
@@ -793,6 +844,14 @@ function toggleSaveCurrentCity() {
     latitude: city.latitude,
     longitude: city.longitude,
   };
+
+  if (state.weatherData?.current) {
+    state.savedWeather[city.key] = {
+      temp: state.weatherData.current.temperature_2m,
+      code: state.weatherData.current.weather_code,
+      isDay: Boolean(state.weatherData.current.is_day),
+    };
+  }
 
   state.savedCities = [entry, ...state.savedCities].slice(0, MAX_SAVED_CITIES);
   writeStorage(STORAGE_KEYS.savedCities, state.savedCities);
@@ -825,6 +884,8 @@ function setUnit(nextUnit) {
   writeStorage(STORAGE_KEYS.unit, nextUnit);
   if (state.weatherData) {
     renderWeather();
+  } else {
+    renderSavedCities();
   }
   announce(`Units switched to degrees ${nextUnit === "F" ? "Fahrenheit" : "Celsius"}.`);
 }
@@ -1100,6 +1161,7 @@ function renderQuickPicks() {
 syncUnitRadios();
 renderSavedCities();
 renderQuickPicks();
+refreshSavedCitiesWeather();
 
 const lastCity = readStorage(STORAGE_KEYS.lastCity, null);
 const initialCity =
