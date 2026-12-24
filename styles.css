@@ -324,9 +324,13 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    .brand-icon {
+    :root:not([data-theme="light"]) .brand-icon {
       color: #fbbf24;
     }
+  }
+
+  :root[data-theme="dark"] .brand-icon {
+    color: #fbbf24;
   }
 
   .brand-title {
@@ -1510,5 +1514,52 @@
     padding: 0 !important;
     border: 0 !important;
     white-space: nowrap !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .search-region,
+  .header-controls,
+  .save-city-btn,
+  .hero-footer-actions,
+  .saved-panel,
+  .offline-banner,
+  .loading-card,
+  .error-card,
+  .skip-link {
+    display: none !important;
+  }
+
+  .app-shell {
+    max-inline-size: none;
+    padding: 0;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr !important;
+  }
+
+  .weather-hero,
+  .forecast-card,
+  .hourly-card,
+  .forecast-detail {
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    backdrop-filter: none !important;
+  }
+
+  .hourly-strip {
+    overflow: visible;
+    flex-wrap: wrap;
+  }
+
+  .hourly-card {
+    flex: 0 0 auto;
   }
 }
