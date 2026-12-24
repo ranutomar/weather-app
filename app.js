@@ -96,6 +96,7 @@ const els = {
   currentIcon: document.getElementById("current-icon"),
   currentTemp: document.getElementById("current-temp"),
   currentCondition: document.getElementById("current-condition"),
+  currentHiLo: document.getElementById("current-hilo"),
   metricFeels: document.getElementById("metric-feels"),
   metricHumidity: document.getElementById("metric-humidity"),
   metricWind: document.getElementById("metric-wind"),
@@ -394,6 +395,7 @@ function renderWeather() {
   els.currentIcon.replaceChildren(createWeatherIcon(info.icon));
   els.currentTemp.textContent = formatTemp(current.temperature_2m);
   els.currentCondition.textContent = info.label;
+  els.currentHiLo.textContent = `H: ${formatTemp(data.daily.temperature_2m_max[0])}  L: ${formatTemp(data.daily.temperature_2m_min[0])}`;
 
   els.metricFeels.textContent = formatTemp(current.apparent_temperature);
   els.metricHumidity.textContent = `${Math.round(current.relative_humidity_2m)}%`;
