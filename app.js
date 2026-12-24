@@ -104,6 +104,7 @@ const els = {
   metricSunrise: document.getElementById("metric-sunrise"),
   metricSunset: document.getElementById("metric-sunset"),
   metricUv: document.getElementById("metric-uv"),
+  metricPressure: document.getElementById("metric-pressure"),
   updatedTime: document.getElementById("updated-time"),
   forecastSection: document.getElementById("forecast-section"),
   forecastList: document.getElementById("forecast-list"),
@@ -154,6 +155,14 @@ function formatWind(kmh) {
     return `${Math.round(kmh * 0.621371)} mph`;
   }
   return `${Math.round(kmh)} km/h`;
+}
+
+function formatPressure(hpa) {
+  if (typeof hpa !== "number" || Number.isNaN(hpa)) return "—";
+  if (state.unit === "F") {
+    return `${(hpa * 0.02953).toFixed(2)} inHg`;
+  }
+  return `${Math.round(hpa)} hPa`;
 }
 
 function formatUvIndex(uv) {
@@ -409,7 +418,7 @@ async function fetchWeather(city, signal) {
   url.searchParams.set("longitude", String(city.longitude));
   url.searchParams.set(
     "current",
-    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m"
+    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure"
   );
   url.searchParams.set(
     "daily",
@@ -463,6 +472,7 @@ function renderWeather() {
   els.metricSunrise.textContent = formatClockTime(data.daily.sunrise?.[0]);
   els.metricSunset.textContent = formatClockTime(data.daily.sunset?.[0]);
   els.metricUv.textContent = formatUvIndex(data.daily.uv_index_max?.[0]);
+  els.metricPressure.textContent = formatPressure(current.surface_pressure);
   els.updatedTime.textContent = formatLocalTime(current.time, data.timezone);
 
   const daily = data.daily;
