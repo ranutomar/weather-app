@@ -244,16 +244,33 @@ function renderSuggestions(results, headingText = "") {
     li.setAttribute("role", "option");
     li.setAttribute("aria-selected", "false");
 
+    const row = document.createElement("div");
+    row.className = "suggestion-row";
+
     const primary = document.createElement("span");
     primary.className = "suggestion-primary";
     primary.textContent = city.name;
+    row.append(primary);
+
+    if (city.countryCode) {
+      const badge = document.createElement("span");
+      badge.className = "suggestion-badge";
+      badge.textContent = city.countryCode;
+      row.append(badge);
+    }
+
+    if (typeof city.latitude === "number" && typeof city.longitude === "number") {
+      li.title = `${city.name} (${city.latitude.toFixed(2)}°, ${city.longitude.toFixed(2)}°)`;
+    }
 
     const meta = formatCityMeta(city);
-    li.append(primary);
+    li.append(row);
     if (meta) {
       const secondary = document.createElement("span");
       secondary.className = "suggestion-secondary";
-      secondary.textContent = meta;
+      secondary.textContent = city.population
+        ? `${meta} · ${formatPopulation(city.population)}`
+        : meta;
       li.append(secondary);
     }
 
@@ -285,6 +302,13 @@ function setActiveSuggestion(index) {
   });
 }
 
+function formatPopulation(pop) {
+  if (typeof pop !== "number" || pop <= 0) return "";
+  if (pop >= 1_000_000) return `${(pop / 1_000_000).toFixed(1)}M`;
+  if (pop >= 1_000) return `${Math.round(pop / 1_000)}k`;
+  return String(pop);
+}
+
 async function fetchCities(query, signal) {
   const url = new URL(GEOCODING_URL);
   url.searchParams.set("name", query);
@@ -303,6 +327,8 @@ async function fetchCities(query, signal) {
     name: item.name,
     admin1: item.admin1 || "",
     country: item.country || "",
+    countryCode: item.country_code || "",
+    population: item.population || 0,
     latitude: item.latitude,
     longitude: item.longitude,
   }));
